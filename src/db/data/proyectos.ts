@@ -1,9 +1,4 @@
-/**
- * Datos reales del portafolio, extraídos del prototipo (Portafolio.jsx).
- * "archivoOriginal" es el nombre del archivo en la carpeta Public/ del
- * prototipo; el script de optimización (scripts/optimizar-imagenes.mjs)
- * lo usa para encontrar la imagen fuente y generar su versión WebP.
- */
+
 export type ProyectoSeed = {
   slug: string;
   categoriaSlug: string;

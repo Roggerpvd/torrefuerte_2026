@@ -1,0 +1,120 @@
+/* ───────────────────────────────────────────────
+   Tokens de diseño
+   Superficies planas, líneas finas y un solo acento (azul marino).
+   Tipografía: Archivo (una familia; el ancho diferencia títulos y texto).
+   Marca: negro + blanco.
+   ─────────────────────────────────────────────── */
+
+:root {
+  --font-head: 'Archivo Variable', system-ui, sans-serif;
+  --font-body: 'Archivo Variable', system-ui, sans-serif;
+  --head-stretch: 112%;
+
+  --r: 4px;
+  --r-xl: var(--r);
+  --r-lg: var(--r);
+  --r-md: var(--r);
+  --r-sm: var(--r);
+
+  --gutter: clamp(20px, 4.5vw, 48px);
+  --container: 1240px;
+  --header-h: 76px;
+  --space-section: clamp(72px, 9vw, 136px);
+
+  /* Curvas de Emil Kowalski (skill emil-design-eng) */
+  --ease: cubic-bezier(0.23, 1, 0.32, 1);
+  --ease-in-out: cubic-bezier(0.77, 0, 0.175, 1);
+  --t: 0.18s var(--ease);
+
+  --brand-black: #000000;
+  --brand-white: #ffffff;
+}
+
+:root,
+:root[data-theme='light'] {
+  color-scheme: light;
+  --bg: #fcfcfd;
+  --bg-deep: #eef0f4;
+  --surface-raised: #ffffff;
+  --text: #0c1424;
+  --text-soft: #384359;
+  --muted: #586278;
+  --line: #dadde5;
+  --line-strong: #8a93a8;
+
+  --accent: #163a7d;
+  --accent-2: #0d2657;
+  --accent-grad: var(--accent);
+  --on-accent: #ffffff;
+  --accent-text: #163a7d;
+  --accent-glow: transparent;
+  --accent-press: transparent;
+  --focus-ring: rgba(22, 58, 125, 0.35);
+
+  --band: #0b1530;
+  --band-text: #eef1f8;
+  --band-muted: #a7b1c9;
+  --band-line: rgba(255, 255, 255, 0.14);
+
+  /* Variables que aún usa la versión Next.js (src/app) */
+  --hl: rgba(22, 58, 125, 0.18);
+  --neu-hi: transparent;
+  --neu-lo: transparent;
+  --neu-raised: 0 0 0 1px var(--line);
+  --neu-raised-sm: 0 0 0 1px var(--line);
+  --neu-inset: inset 0 0 0 1px var(--line);
+  --neu-inset-sm: inset 0 0 0 1px var(--line);
+  --neu-surface: var(--surface-raised);
+  --glass-bg: var(--surface-raised);
+  --glass-bg-strong: var(--surface-raised);
+  --glass-border: var(--line);
+  --glass-hi: transparent;
+  --glass-shadow: none;
+  --glass-blur: none;
+  --blob-1: transparent;
+  --blob-2: transparent;
+  --blob-3: transparent;
+  --grid-line: transparent;
+
+  --overlay: rgba(8, 12, 22, 0.94);
+  --danger: #b3261e;
+  --ok: #17693a;
+}
+
+:root[data-theme='dark'] {
+  color-scheme: dark;
+  --bg: #0a0f1c;
+  --bg-deep: #111829;
+  --surface-raised: #111829;
+  --text: #e9ecf4;
+  --text-soft: #bfc6d8;
+  --muted: #949fb8;
+  --line: #263048;
+  --line-strong: #5a6786;
+
+  --accent: #a9c1f7;
+  --accent-2: #c6d6fb;
+  --on-accent: #0a0f1c;
+  --accent-text: #a9c1f7;
+  --focus-ring: rgba(169, 193, 247, 0.4);
+  --hl: rgba(169, 193, 247, 0.22);
+
+  --band: #060a14;
+  --band-muted: #98a2ba;
+
+  --danger: #ff9690;
+  --ok: #6fd69a;
+}
+
+/* ───────── Alias de compatibilidad (versión Next.js en src/app) ───────── */
+:root {
+  --accent-ink: var(--on-accent);
+  --glass-strong: var(--glass-bg-strong);
+  --neu-out: var(--neu-raised);
+  --neu-out-sm: var(--neu-raised-sm);
+  --neu-in: var(--neu-inset);
+  --neu-in-sm: var(--neu-inset-sm);
+  --surface: var(--bg);
+  --surface-2: var(--bg-deep);
+  --shadow-img: 0 18px 40px var(--accent-glow);
+}

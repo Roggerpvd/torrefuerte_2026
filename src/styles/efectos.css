@@ -1,0 +1,483 @@
+/* ───────────────────────────────────────────────
+   Capa visual: azules difuminados + glassmorphism + neumorphism.
+   Para volver al estilo plano, quita su import en src/main.jsx.
+   ─────────────────────────────────────────────── */
+
+:root {
+  /* Cambia este valor para hacer las superficies más o menos transparentes */
+  --glass-transparency: 55%;
+  --r: 16px;
+}
+
+:root,
+:root[data-theme='light'] {
+  --bg: #ecf1fa;
+  --bg-deep: #e1e9f7;
+  --surface-base: #f6f8fd;
+  --edge: rgba(255, 255, 255, 0.85);
+  --nm-hi: rgba(255, 255, 255, 0.95);
+  --nm-lo: rgba(52, 82, 145, 0.2);
+  --aura-1: rgba(47, 98, 196, 0.34);
+  --aura-2: rgba(92, 164, 255, 0.34);
+  --aura-3: rgba(22, 58, 125, 0.2);
+  --wash: rgba(72, 122, 214, 0.13);
+  --luz: rgba(56, 116, 230, 0.18);
+  --grad: linear-gradient(135deg, #3268cc 0%, #1d4798 50%, #102e68 100%);
+  --band-grad: linear-gradient(160deg, #173a7d 0%, #0d2150 45%, #081230 100%);
+}
+
+:root[data-theme='dark'] {
+  --bg: #0a1122;
+  --bg-deep: #0f1930;
+  --surface-base: #121d37;
+  --edge: rgba(150, 185, 255, 0.16);
+  --nm-hi: rgba(120, 160, 255, 0.075);
+  --nm-lo: rgba(0, 0, 0, 0.55);
+  --aura-1: rgba(48, 104, 232, 0.36);
+  --aura-2: rgba(40, 150, 255, 0.2);
+  --aura-3: rgba(96, 90, 220, 0.14);
+  --wash: rgba(60, 112, 220, 0.14);
+  --luz: rgba(130, 170, 255, 0.17);
+  --grad: linear-gradient(135deg, #cbdcff 0%, #a2bdfa 50%, #7da0f0 100%);
+  --band-grad: linear-gradient(160deg, #13285a 0%, #0a1532 50%, #050914 100%);
+}
+
+:root {
+  --glass: color-mix(in srgb, var(--surface-base) calc(100% - var(--glass-transparency)), transparent);
+  --nm: 8px 8px 22px var(--nm-lo), -8px -8px 22px var(--nm-hi);
+  --nm-sm: 4px 4px 10px var(--nm-lo), -4px -4px 10px var(--nm-hi);
+  --nm-in: inset 3px 3px 7px var(--nm-lo), inset -3px -3px 7px var(--nm-hi);
+  --blur: blur(16px) saturate(1.5);
+}
+
+/* ───────── Fondo azul difuminado ───────── */
+
+body::before {
+  content: '';
+  position: fixed;
+  inset: -15%;
+  z-index: -1;
+  pointer-events: none;
+  background:
+    radial-gradient(38% 42% at 18% 20%, var(--aura-1), transparent 70%),
+    radial-gradient(34% 40% at 84% 36%, var(--aura-2), transparent 70%),
+    radial-gradient(42% 38% at 46% 88%, var(--aura-3), transparent 70%);
+}
+@media (prefers-reduced-motion: no-preference) {
+  body::before {
+    animation: deriva 24s ease-in-out infinite alternate;
+  }
+}
+@keyframes deriva {
+  to {
+    transform: translate3d(6%, -5%, 0) scale(1.08);
+  }
+}
+.section--alt {
+  background: linear-gradient(180deg, transparent, var(--wash) 30%, var(--wash) 70%, transparent);
+}
+.site-footer {
+  background: var(--band-grad);
+}
+.hero-visual {
+  box-shadow: 0 30px 70px -20px var(--aura-1), var(--nm);
+}
+
+/* ───────── Superficies de cristal con relieve ───────── */
+
+.svc,
+.p-card,
+.step,
+.contact-item,
+.figures div,
+.values div,
+.tray-panel,
+.quote-aside .help,
+.form-card {
+  position: relative;
+  isolation: isolate;
+  border: 1px solid var(--edge);
+  border-radius: var(--r);
+  background: var(--glass);
+  box-shadow: var(--nm);
+}
+.svc,
+.tray-panel,
+.form-card,
+.quote-aside .help {
+  -webkit-backdrop-filter: var(--blur);
+  backdrop-filter: var(--blur);
+}
+.svc {
+  padding: 16px 16px 8px;
+}
+.svc-media,
+.p-media {
+  border-radius: calc(var(--r) - 6px);
+}
+.p-card {
+  padding: 12px 12px 8px;
+}
+.p-body,
+.p-actions {
+  padding-inline: 8px;
+}
+.step,
+.contact-item {
+  padding: 24px;
+}
+.step {
+  border-top: 1px solid var(--edge);
+}
+.step-num {
+  display: grid;
+  place-items: center;
+  width: 42px;
+  height: 42px;
+  margin-bottom: 22px;
+  border-radius: 50%;
+  box-shadow: var(--nm-sm);
+  color: var(--accent-text);
+  font-weight: 600;
+}
+.figures div,
+.values div {
+  padding: 22px;
+  border-top: 1px solid var(--edge);
+}
+.tray-panel {
+  padding: clamp(20px, 3vw, 32px);
+}
+.obras li:last-child {
+  border-bottom: 0;
+}
+.quote-aside .help {
+  padding: 24px;
+  border-top: 1px solid var(--edge);
+}
+
+/* Luz azul que sigue al cursor */
+.svc::before,
+.p-card::before,
+.step::before,
+.contact-item::before,
+.figures div::before,
+.values div::before,
+.tray-panel::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  border-radius: inherit;
+  background: radial-gradient(300px circle at var(--mx, 50%) var(--my, 0%), var(--luz), transparent 70%);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 250ms ease;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .svc,
+  .p-card,
+  .step,
+  .contact-item,
+  .figures div,
+  .values div {
+    transition: translate 220ms var(--ease), border-color 220ms ease;
+  }
+  .svc:hover,
+  .p-card:hover,
+  .step:hover,
+  .contact-item:hover,
+  .figures div:hover,
+  .values div:hover {
+    translate: 0 -5px;
+    border-color: var(--focus-ring);
+  }
+  .svc:hover::before,
+  .p-card:hover::before,
+  .step:hover::before,
+  .contact-item:hover::before,
+  .figures div:hover::before,
+  .values div:hover::before,
+  .tray-panel:hover::before {
+    opacity: 1;
+  }
+  .svc-media img {
+    transition: scale 500ms var(--ease);
+  }
+  .svc:hover .svc-media img {
+    scale: 1.05;
+  }
+}
+
+/* ───────── Cabecera, menús y ventanas ───────── */
+
+.site-header,
+.mobile-sheet,
+.fab,
+.modal {
+  background: var(--glass);
+  -webkit-backdrop-filter: var(--blur);
+  backdrop-filter: var(--blur);
+}
+/* Un backdrop-filter en la cabecera dejaría sin desenfoque al menú móvil */
+.site-header {
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+  border-bottom-color: var(--edge);
+  box-shadow: 0 8px 24px -16px var(--nm-lo);
+}
+.site-header::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  -webkit-backdrop-filter: var(--blur);
+  backdrop-filter: var(--blur);
+}
+.modal {
+  border: 1px solid var(--edge);
+  /* Sobre el fondo oscurecido necesita menos transparencia para que se lea */
+  background: color-mix(in srgb, var(--surface-base) 82%, transparent);
+}
+
+/* Barra de avance de lectura (navegadores compatibles) */
+@supports (animation-timeline: scroll()) {
+  .site-header::after {
+    content: '';
+    position: absolute;
+    inset: auto 0 -1px;
+    height: 3px;
+    background: var(--grad);
+    transform-origin: left;
+    animation: avance linear;
+    animation-timeline: scroll(root);
+  }
+}
+@keyframes avance {
+  from {
+    transform: scaleX(0);
+  }
+}
+
+/* Sección activa en el menú */
+.nav a[aria-current='true'] {
+  color: var(--accent-text);
+  text-decoration-color: currentColor;
+  text-decoration-thickness: 2px;
+}
+
+/* ───────── Botones y controles neumórficos ───────── */
+
+.btn,
+.icon-btn {
+  border-color: var(--edge);
+  background: var(--glass);
+  box-shadow: var(--nm-sm);
+}
+.btn:active,
+.icon-btn:active {
+  box-shadow: var(--nm-in);
+}
+.btn--primary,
+.lightbox .btn--primary {
+  border-color: transparent;
+  background: var(--grad);
+  color: var(--on-accent);
+  box-shadow: 0 10px 22px -8px var(--aura-1), var(--nm-sm);
+}
+.lightbox .icon-btn {
+  border-color: rgba(255, 255, 255, 0.3);
+  background: rgba(255, 255, 255, 0.1);
+  box-shadow: none;
+}
+@media (hover: hover) and (pointer: fine) {
+  .btn:hover,
+  .icon-btn:hover {
+    border-color: var(--accent);
+    translate: 0 -2px;
+  }
+  .btn--primary:hover {
+    border-color: transparent;
+    background: var(--grad);
+    filter: brightness(1.1);
+  }
+}
+.btn,
+.icon-btn {
+  transition: transform 160ms var(--ease), translate 180ms var(--ease), border-color var(--t),
+    box-shadow var(--t), filter var(--t);
+}
+
+/* Filtros: la pastilla activa se desliza con un recorte (clip-path) */
+.filters {
+  margin-bottom: 36px;
+  padding: 6px;
+  border: 1px solid var(--edge);
+  border-radius: var(--r);
+  background: var(--glass);
+  box-shadow: var(--nm-in);
+}
+.filters-track {
+  position: relative;
+  display: flex;
+  gap: 4px;
+  width: max-content;
+}
+.chip {
+  align-items: center;
+  min-height: 44px;
+  padding: 0 16px;
+  border: 0;
+  border-radius: calc(var(--r) - 6px);
+  white-space: nowrap;
+}
+.chip[aria-pressed='true'] {
+  border: 0;
+}
+.filters-active {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  gap: 4px;
+  pointer-events: none;
+  background: transparent;
+  clip-path: inset(0 100% 0 0);
+  transition: clip-path 280ms var(--ease);
+}
+.filters-active .chip {
+  background: var(--grad);
+  color: var(--on-accent);
+}
+.filters-active .count {
+  color: inherit;
+}
+
+.tray-tabs {
+  gap: 10px;
+  border: 0;
+}
+.tray-tab {
+  border: 1px solid var(--edge);
+  border-radius: var(--r);
+  background: var(--glass);
+  box-shadow: var(--nm-sm);
+  transition: translate 180ms var(--ease), color var(--t);
+}
+.tray-tab[aria-selected='true'] {
+  background: var(--grad);
+}
+@media (hover: hover) and (pointer: fine) {
+  .tray-tab:hover {
+    translate: 6px 0;
+  }
+}
+.svc-item {
+  transition: padding-left 180ms var(--ease), color var(--t);
+}
+@media (hover: hover) and (pointer: fine) {
+  .svc-item:hover {
+    padding-left: 8px;
+  }
+}
+
+.input,
+.select,
+.textarea {
+  box-shadow: var(--nm-in);
+}
+.input:focus,
+.select:focus,
+.textarea:focus {
+  box-shadow: var(--nm-in), 0 0 0 3px var(--focus-ring);
+}
+.pick span {
+  box-shadow: var(--nm-sm);
+}
+.pick input:checked + span {
+  box-shadow: var(--nm-in);
+}
+
+/* ───────── Cambio de tema: se expande desde el botón ───────── */
+::view-transition-old(root),
+::view-transition-new(root) {
+  animation: none;
+  mix-blend-mode: normal;
+}
+
+@media (prefers-reduced-transparency: reduce) {
+  :root {
+    --glass-transparency: 0%;
+    --blur: none;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .svc,
+  .p-card,
+  .step,
+  .contact-item,
+  .figures div,
+  .values div,
+  .btn,
+  .icon-btn,
+  .tray-tab {
+    translate: none !important;
+  }
+  .filters-active {
+    transition: none;
+  }
+}
+
+/* ───────── La página se construye al hacer scroll ─────────
+   --b (0 → 1) lo escribe useConstruccion.js. Sin esa variable todo se ve completo,
+   así que sin JavaScript o con «reducir movimiento» nada queda oculto. */
+
+/* Viga de cimentación sobre cada título: crece hasta 72 px */
+.section-head {
+  position: relative;
+}
+.section-head::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  top: -22px;
+  height: 2px;
+  width: calc(var(--b, 1) * 72px);
+  background: linear-gradient(90deg, var(--accent), transparent);
+}
+
+.build-on [data-b]:not([data-built]) {
+  will-change: transform, opacity, clip-path;
+}
+
+/* Títulos: la viga se tiende y el texto sube desde ella */
+.build-on [data-b='head']:not([data-built]) {
+  --b2: clamp(0, calc(var(--b) * 1.7 - 0.7), 1);
+}
+.build-on [data-b='head']:not([data-built]) h2 {
+  clip-path: inset(calc((1 - var(--b2)) * 100%) -0.1em -0.25em -0.1em);
+  transform: translateY(calc((1 - var(--b2)) * 16px));
+}
+.build-on [data-b='head']:not([data-built]) p {
+  opacity: var(--b2);
+  transform: translateY(calc((1 - var(--b2)) * 10px));
+}
+
+/* Bloques: primero sube la estructura, después llegan los acabados */
+.build-on [data-b='card']:not([data-built]) {
+  opacity: clamp(0, calc(var(--b) * 1.8), 1);
+  transform: translateY(calc((1 - var(--b)) * 40px)) scale(calc(0.96 + 0.04 * var(--b)));
+  transform-origin: 50% 100%;
+}
+.build-on [data-b='card']:not([data-built]) > * {
+  opacity: clamp(0, calc((var(--b) - 0.4) * 2), 1);
+}
+
+/* Imágenes: se levantan piso por piso, de abajo hacia arriba */
+.build-on [data-b='media']:not([data-built]) {
+  clip-path: inset(calc((1 - var(--b)) * 100%) 0 0 0 round 10px);
+}
+.build-on [data-b='media']:not([data-built]) img {
+  scale: calc(1.14 - 0.14 * var(--b));
+  transition: none;
+}

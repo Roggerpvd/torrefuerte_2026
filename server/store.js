@@ -88,3 +88,6 @@ export const contar = (clave, ventanaMs) => backend.contar(clave, ventanaMs);
 export const suscripciones = () => backend.suscripciones();
 export const guardarSuscripcion = (s) => backend.suscribir(s);
 export const quitarSuscripcion = (endpoint) => backend.desuscribir(endpoint);
+export const todos = (nombre) => backend.todos(nombre);
+export const poner = (nombre, id, valor) => backend.poner(nombre, id, valor);
+export const quitar = (nombre, id) => backend.quitar(nombre, id);

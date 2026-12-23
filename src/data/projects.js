@@ -338,7 +338,8 @@ export const PROYECTOS = [
   },
 ];
 
-export const miniatura = (src) => src.replace(/\.webp$/, '-sm.webp');
+// Solo las fotos incluidas en la web tienen versión pequeña
+export const miniatura = (src) => (src.startsWith('/imagenes/') ? src.replace(/\.webp$/, '-sm.webp') : src);
 
 export const contarPorCategoria = (id) =>
   id === 'todos' ? PROYECTOS.length : PROYECTOS.filter((x) => x.categoria === id).length;

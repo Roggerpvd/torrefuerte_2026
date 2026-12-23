@@ -1,6 +1,7 @@
 import express from 'express';
 import { COOKIE, crearAuth, leerCookie, resolverClave, resolverSecreto } from './auth.js';
 import { ESTADOS, actualizar, contar, crear, eliminar, guardarSuscripcion, iniciarAlmacen, listar } from './store.js';
+import { rutasProyectos } from './proyectos.js';
 import { clavePush, correo, push } from './avisos.js';
 import { validarSolicitud } from './validar.js';
 
@@ -130,6 +131,8 @@ export async function crearApp({ almacen } = {}) {
     await guardarSuscripcion({ endpoint, keys: { auth: keys.auth, p256dh: keys.p256dh } });
     res.json({ ok: true });
   });
+
+  rutasProyectos(app, soloAdmin);
 
   app.get('/api/admin/solicitudes.csv', soloAdmin, async (_req, res) => {
     const cols = [

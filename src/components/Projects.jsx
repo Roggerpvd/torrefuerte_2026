@@ -1,6 +1,6 @@
-import { useLayoutEffect, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { ArrowRight } from '@phosphor-icons/react';
-import { CATEGORIAS, PROYECTOS, contarPorCategoria, miniatura } from '../data/projects.js';
+import { CATEGORIAS, PROYECTOS, miniatura } from '../data/projects.js';
 import Lightbox from './Lightbox.jsx';
 
 function Tarjeta({ proyecto, onAbrir, onCotizar }) {
@@ -56,6 +56,17 @@ export default function Projects({ onCotizar }) {
   const [abierto, setAbierto] = useState(null); // { id, indice }
   const [visibles, setVisibles] = useState(POR_PAGINA);
 
+  const [remoto, setRemoto] = useState({ propios: [], ocultos: [] });
+  // Si el servidor no responde, se muestran los proyectos incluidos en la web
+  useEffect(() => {
+    fetch('/api/proyectos')
+      .then((r) => (r.ok ? r.json() : null))
+      .then((d) => d?.propios && setRemoto(d))
+      .catch(() => {});
+  }, []);
+  const todos = [...remoto.propios, ...PROYECTOS.filter((p) => !remoto.ocultos.includes(p.id))];
+  const contarPorCategoria = (id) => todos.filter((p) => id === 'todos' || p.categoria === id).length;
+
   const pistaRef = useRef(null);
   const activoRef = useRef(null);
 
@@ -73,10 +84,10 @@ export default function Projects({ onCotizar }) {
     return () => ro.disconnect();
   }, [categoria]);
 
-  const filtrados = PROYECTOS.filter((p) => categoria === 'todos' || p.categoria === categoria);
+  const filtrados = todos.filter((p) => categoria === 'todos' || p.categoria === categoria);
   const lista = filtrados.slice(0, visibles);
   const restantes = filtrados.length - lista.length;
-  const proyectoAbierto = abierto && PROYECTOS.find((p) => p.id === abierto.id);
+  const proyectoAbierto = abierto && todos.find((p) => p.id === abierto.id);
 
   return (
     <section id="proyectos" className="section" aria-labelledby="proyectos-titulo">

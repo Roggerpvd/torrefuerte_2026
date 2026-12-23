@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
+import PaginaWeb from './PaginaWeb.jsx';
 import { nombreServicio } from '../data/services.js';
 import '../styles/panel.css';
 
@@ -103,6 +104,7 @@ export default function Admin() {
   const [avisos, setAvisos] = useState(false);
   const [porBorrar, setPorBorrar] = useState(null);
   const vistos = useRef(null);
+  const [seccion, setSeccion] = useState('cotizaciones');
 
   const cargar = useCallback(async () => {
     try {
@@ -175,6 +177,12 @@ export default function Admin() {
         <a className="btn btn--sm" href="/api/admin/solicitudes.csv">Exportar</a>
         <button className="btn btn--sm" onClick={() => intentar(async () => { await api('logout', { method: 'POST' }); setDentro(false); })}>Salir</button>
       </div>
+      <nav className="secciones">
+        {[['cotizaciones', 'Cotizaciones'], ['web', 'Página web']].map(([id, n]) => (
+          <button key={id} aria-pressed={seccion === id} onClick={() => setSeccion(id)}>{n}</button>
+        ))}
+      </nav>
+      {seccion === 'web' ? <PaginaWeb /> : (<>
       <nav className="fila">
         {VISTAS.map((v) => (
           <button key={v.id} className={`btn btn--sm${v.id === vista ? ' btn--primary' : ''}`} aria-pressed={v.id === vista} onClick={() => setVista(v.id)}>
@@ -193,6 +201,7 @@ export default function Admin() {
       )}
       {de(actual).length === 0 && <p>No hay registros en esta sección.</p>}
       {de(actual).map((s) => <Tarjeta key={s.folio} s={s} estados={estados} guardar={guardar} borrar={setPorBorrar} />)}
+      </>)}
     </main>
   );
 }

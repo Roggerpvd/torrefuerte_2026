@@ -43,6 +43,15 @@ export function crearBackendRedis(r) {
     async desuscribir(endpoint) {
       await r.hdel('tf:push', endpoint);
     },
+    async todos(nombre) {
+      return Object.values((await r.hgetall(`tf:${nombre}`)) ?? {}).map(leerValor).filter(Boolean);
+    },
+    async poner(nombre, id, valor) {
+      await r.hset(`tf:${nombre}`, { [id]: JSON.stringify(valor) });
+    },
+    async quitar(nombre, id) {
+      await r.hdel(`tf:${nombre}`, id);
+    },
     async contar(clave, ventanaMs) {
       const k = `tf:limite:${clave}`;
       const n = await r.incr(k);

@@ -1,539 +1,198 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
-import {
-  ArrowLeft,
-  ArrowsClockwise,
-  Copy,
-  DownloadSimple,
-  EnvelopeSimple,
-  LockKey,
-  MagnifyingGlass,
-  PaperPlaneTilt,
-  Phone,
-  SignOut,
-  Trash,
-  Tray,
-  WhatsappLogo,
-} from '@phosphor-icons/react';
-import { useTheme } from '../hooks/useTheme.js';
-import Logo from '../components/Logo.jsx';
-import { ThemeSwitch } from '../components/Header.jsx';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { nombreServicio } from '../data/services.js';
-import {
-  CONTACTO_PREFERIDO,
-  DOCUMENTOS,
-  ESTADOS_INMUEBLE,
-  HORARIOS,
-  PLAZOS,
-  PRESUPUESTOS,
-  TIPOS_PROYECTO,
-  nombreDe,
-} from '../data/formOptions.js';
-import { resumenTexto } from '../lib/requests.js';
 import '../styles/panel.css';
 
-/* ───────── Acceso al servidor ───────── */
+const VISTAS = [
+  { id: 'solicitudes', nombre: 'Solicitudes', estados: ['nueva', 'contactada', 'cotizada', 'descartada'] },
+  { id: 'proyectos', nombre: 'Proyectos concretados', estados: ['concretada'] },
+  { id: 'finalizados', nombre: 'Finalizados', estados: ['finalizada'] },
+];
+const soles = (n) => new Intl.NumberFormat('es-PE', { style: 'currency', currency: 'PEN' }).format(n);
 
 async function api(ruta, opciones = {}) {
-  try {
-    const res = await fetch(`/api/admin/${ruta}`, {
-      credentials: 'same-origin',
-      ...opciones,
-      headers: { 'Content-Type': 'application/json', ...opciones.headers },
-    });
-    const data = await res.json().catch(() => null);
-    // Un hosting estático puede responder con la página de inicio: eso no es el servidor
-    if (data === null && res.ok) return { ok: false, status: 0, data: {} };
-    return { ok: res.ok, status: res.status, data: data ?? {} };
-  } catch {
-    return { ok: false, status: 0, data: {} };
-  }
+  const res = await fetch(`/api/admin/${ruta}`, {
+    ...opciones,
+    headers: { 'Content-Type': 'application/json' },
+    body: opciones.body && JSON.stringify(opciones.body),
+  });
+  const datos = await res.json().catch(() => ({}));
+  if (!res.ok) throw Object.assign(new Error(datos.error || 'Sin conexión con el servidor.'), { status: res.status });
+  return datos;
 }
 
-const fechaLarga = (iso) =>
-  new Date(iso).toLocaleString('es-PE', { dateStyle: 'medium', timeStyle: 'short' });
-const fechaCorta = (iso) =>
-  new Date(iso).toLocaleDateString('es-PE', { day: '2-digit', month: 'short' });
-const soloDigitos = (t) => String(t ?? '').replace(/\D/g, '');
-const enlaceSeguro = (u) => (/^https?:\/\//i.test(u ?? '') ? u : null);
-
-const ORDEN_ESTADOS = ['nueva', 'revision', 'cotizada', 'cerrada', 'descartada'];
-
-function Insignia({ estado, estados }) {
-  return <span className={`pn-estado pn-estado--${estado}`}>{estados[estado] ?? estado}</span>;
+let audio;
+const activarAudio = () => {
+  audio ??= new AudioContext();
+  audio.resume();
+};
+function sonar() {
+  if (!audio) return;
+  [0, 0.25, 0.5].forEach((t, i) => {
+    const osc = audio.createOscillator();
+    const vol = audio.createGain();
+    osc.frequency.value = [880, 1100, 1320][i];
+    vol.gain.setValueAtTime(0.4, audio.currentTime + t);
+    vol.gain.exponentialRampToValueAtTime(0.001, audio.currentTime + t + 0.22);
+    osc.connect(vol).connect(audio.destination);
+    osc.start(audio.currentTime + t);
+    osc.stop(audio.currentTime + t + 0.23);
+  });
 }
 
-/* ───────── Ingreso ───────── */
-
-function Ingreso({ onEntrar, theme, alternar }) {
-  const [clave, setClave] = useState('');
-  const [error, setError] = useState('');
-  const [enviando, setEnviando] = useState(false);
-
-  const enviar = async (e) => {
-    e.preventDefault();
-    setEnviando(true);
-    setError('');
-    const r = await api('login', { method: 'POST', body: JSON.stringify({ clave }) });
-    setEnviando(false);
-    if (r.ok) return onEntrar();
-    setClave('');
-    setError(
-      r.status === 401 || r.status === 429
-        ? r.data.error || 'No se pudo ingresar.'
-        : 'No se pudo conectar con el servidor. ¿Está corriendo «npm run server»?',
-    );
-  };
-
-  return (
-    <main className="pn-login">
-      <div className="pn-login-theme">
-        <ThemeSwitch theme={theme} onToggle={alternar} />
-      </div>
-      <form className="pn-card pn-login-card" onSubmit={enviar}>
-        <Logo width="48" height="48" />
-        <h1>Panel de administración</h1>
-        <p>Torre Fuerte Arquitectos e Ingenieros</p>
-        <label htmlFor="clave">Clave de acceso</label>
-        <input
-          id="clave"
-          className="pn-input"
-          type="password"
-          autoComplete="current-password"
-          autoFocus
-          value={clave}
-          onChange={(e) => setClave(e.target.value)}
-          aria-invalid={Boolean(error)}
-          aria-describedby={error ? 'clave-error' : undefined}
-        />
-        {error && (
-          <p id="clave-error" className="pn-error" role="alert">
-            {error}
-          </p>
-        )}
-        <button className="btn btn--primary btn--block" disabled={enviando || !clave}>
-          <LockKey size={18} /> {enviando ? 'Ingresando…' : 'Ingresar'}
-        </button>
-      </form>
-    </main>
-  );
+async function suscribir() {
+  if (!('PushManager' in window)) throw new Error('Este navegador no admite avisos. En iPhone, agrega el panel a la pantalla de inicio y ábrelo desde ahí.');
+  if ((await Notification.requestPermission()) !== 'granted') throw new Error('Permite las notificaciones en el navegador.');
+  const { clave } = await api('push');
+  if (!clave) throw new Error('Faltan las claves VAPID en el servidor.');
+  await navigator.serviceWorker.register('/sw.js');
+  const reg = await navigator.serviceWorker.ready;
+  const sub = (await reg.pushManager.getSubscription()) ?? (await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: clave }));
+  await api('push', { method: 'POST', body: sub.toJSON() });
 }
 
-/* ───────── Detalle de una solicitud ───────── */
-
-function Dato({ etiqueta, children }) {
-  if (children === undefined || children === null || children === '') return null;
-  return (
-    <div>
-      <dt>{etiqueta}</dt>
-      <dd>{children}</dd>
-    </div>
-  );
-}
-
-function Detalle({ s, estados, onCambiar, onNota, onEliminar, onVolver }) {
+function Tarjeta({ s, estados, guardar, borrar }) {
+  const [monto, setMonto] = useState(s.monto ?? '');
   const [nota, setNota] = useState('');
-  const [confirmar, setConfirmar] = useState(false);
-  const [copiado, setCopiado] = useState(false);
-
-  useEffect(() => {
-    setNota('');
-    setConfirmar(false);
-    setCopiado(false);
-  }, [s.folio]);
-
-  const digitos = soloDigitos(s.telefono);
-  const wa = `https://wa.me/${digitos}?text=${encodeURIComponent(
-    `Hola ${s.nombre.split(' ')[0]}, te escribimos de Torre Fuerte Arquitectos e Ingenieros por tu solicitud ${s.folio}.`,
-  )}`;
-  const ubicacion = [s.direccion, s.distrito, s.provincia, s.departamento].filter(Boolean).join(', ');
-  const enlace = enlaceSeguro(s.enlace);
-
-  const copiar = async () => {
-    try {
-      await navigator.clipboard.writeText(resumenTexto(s));
-      setCopiado(true);
-      setTimeout(() => setCopiado(false), 1800);
-    } catch {
-      /* sin permiso de portapapeles */
-    }
-  };
-
+  const tel = s.telefono.replace(/\D/g, '');
+  const saludo = encodeURIComponent(`Hola ${s.nombre}, le saluda Torre Fuerte por su solicitud ${s.folio}.`);
   return (
-    <article className="pn-detalle pn-card" aria-label={`Solicitud ${s.folio}`}>
-      <button type="button" className="btn btn--ghost btn--sm pn-volver" onClick={onVolver}>
-        <ArrowLeft size={16} /> Volver a la lista
-      </button>
-
-      <header className="pn-det-head">
-        <div>
-          <h2>{s.nombre}</h2>
-          <p>
-            {s.folio} · {fechaLarga(s.creada)}
-          </p>
-        </div>
-        <Insignia estado={s.estado} estados={estados} />
+    <article className="tarjeta">
+      <header>
+        <strong>{s.nombre}</strong>
+        <small>{s.folio} · {new Date(s.creada).toLocaleString('es-PE')}</small>
       </header>
-
-      <div className="pn-acciones">
-        <a className="btn btn--primary btn--sm" href={wa} target="_blank" rel="noopener noreferrer">
-          <WhatsappLogo size={17} /> WhatsApp
-        </a>
-        <a className="btn btn--sm" href={`tel:+${digitos}`}>
-          <Phone size={17} /> Llamar
-        </a>
-        <a
-          className="btn btn--sm"
-          href={`mailto:${s.correo}?subject=${encodeURIComponent(`Tu solicitud ${s.folio} – Torre Fuerte`)}`}
-        >
-          <EnvelopeSimple size={17} /> Correo
-        </a>
-        <button type="button" className="btn btn--sm" onClick={copiar}>
-          <Copy size={17} /> {copiado ? '¡Copiado!' : 'Copiar resumen'}
-        </button>
+      <p>{(s.servicios ?? []).map(nombreServicio).join(', ')} · {s.distrito}</p>
+      <p>{s.descripcion}</p>
+      {s.monto != null && <p><strong>Cotización: {soles(s.monto)}</strong></p>}
+      <div className="fila">
+        <a className="btn btn--primary btn--sm" href={`https://wa.me/${tel}?text=${saludo}`} target="_blank" rel="noopener noreferrer">WhatsApp</a>
+        <a className="btn btn--sm" href={`tel:+${tel}`}>Llamar</a>
+        {s.correo && <a className="btn btn--sm" href={`mailto:${s.correo}`}>Correo</a>}
       </div>
-
-      <section aria-labelledby="pn-estado-t">
-        <h3 id="pn-estado-t">Estado</h3>
-        <div className="pn-seg" role="group" aria-label="Cambiar estado">
-          {ORDEN_ESTADOS.map((id) => (
-            <button
-              key={id}
-              type="button"
-              aria-pressed={s.estado === id}
-              className={`pn-estado--${id}`}
-              onClick={() => s.estado !== id && onCambiar(s.folio, id)}
-            >
-              {estados[id] ?? id}
-            </button>
-          ))}
+      <div className="fila">
+        <label>Estado
+          <select className="select" value={s.estado} onChange={(e) => guardar(s.folio, { estado: e.target.value })}>
+            {Object.entries(estados).map(([id, n]) => <option key={id} value={id}>{n}</option>)}
+          </select>
+        </label>
+        <label>Monto (S/)
+          <input className="input" type="number" min="0" step="0.01" inputMode="decimal" value={monto} onChange={(e) => setMonto(e.target.value)} />
+        </label>
+        <button className="btn btn--sm" onClick={() => guardar(s.folio, { monto: monto === '' ? null : Number(monto) })}>Guardar monto</button>
+      </div>
+      <details>
+        <summary>Notas ({s.notas?.length ?? 0}) y eliminar</summary>
+        {s.notas?.map((n) => <p key={n.id}>{n.texto}</p>)}
+        <div className="fila">
+          <input className="input" aria-label="Nueva nota" value={nota} onChange={(e) => setNota(e.target.value)} />
+          <button className="btn btn--sm" onClick={() => { guardar(s.folio, { nota }); setNota(''); }}>Agregar</button>
+          <button className="btn btn--sm" onClick={() => borrar(s.folio)}>Eliminar</button>
         </div>
-      </section>
-
-      <section>
-        <h3>Contacto</h3>
-        <dl className="pn-dl">
-          <Dato etiqueta="Teléfono">{s.telefono}</Dato>
-          <Dato etiqueta="Correo">{s.correo}</Dato>
-          <Dato etiqueta="DNI / RUC">{s.documento}</Dato>
-          <Dato etiqueta="Empresa">{s.empresa}</Dato>
-          <Dato etiqueta="Prefiere">
-            {nombreDe(CONTACTO_PREFERIDO, s.contactoPreferido)} · {nombreDe(HORARIOS, s.horario)}
-          </Dato>
-        </dl>
-      </section>
-
-      <section>
-        <h3>Proyecto</h3>
-        <dl className="pn-dl">
-          <Dato etiqueta="Servicios">{(s.servicios ?? []).map(nombreServicio).join('; ')}</Dato>
-          <Dato etiqueta="Tipo">{nombreDe(TIPOS_PROYECTO, s.tipoProyecto)}</Dato>
-          <Dato etiqueta="Estado del inmueble">{nombreDe(ESTADOS_INMUEBLE, s.estadoInmueble)}</Dato>
-          <Dato etiqueta="Ubicación">{ubicacion}</Dato>
-          <Dato etiqueta="Área de terreno">{s.areaTerreno && `${s.areaTerreno} m²`}</Dato>
-          <Dato etiqueta="Área a intervenir">{s.areaConstruida && `${s.areaConstruida} m²`}</Dato>
-          <Dato etiqueta="Pisos">{s.pisos}</Dato>
-          <Dato etiqueta="Documentos">
-            {(s.documentos ?? []).map((d) => nombreDe(DOCUMENTOS, d)).join(', ')}
-          </Dato>
-        </dl>
-      </section>
-
-      <section>
-        <h3>Alcance y plazos</h3>
-        <dl className="pn-dl">
-          <Dato etiqueta="Presupuesto">{nombreDe(PRESUPUESTOS, s.presupuesto)}</Dato>
-          <Dato etiqueta="Plazo">{nombreDe(PLAZOS, s.plazo)}</Dato>
-          <Dato etiqueta="Inicio deseado">{s.inicio}</Dato>
-          <Dato etiqueta="Visita técnica">{s.visitaTecnica ? 'La requiere' : 'No por ahora'}</Dato>
-          <Dato etiqueta="Planos / fotos">
-            {enlace && (
-              <a href={enlace} target="_blank" rel="noopener noreferrer">
-                {enlace}
-              </a>
-            )}
-          </Dato>
-        </dl>
-        <p className="pn-desc">{s.descripcion}</p>
-      </section>
-
-      <section>
-        <h3>Notas internas</h3>
-        {s.notas.length > 0 && (
-          <ul className="pn-notas">
-            {s.notas.map((n) => (
-              <li key={n.id}>
-                <p>{n.texto}</p>
-                <small>{fechaLarga(n.fecha)}</small>
-              </li>
-            ))}
-          </ul>
-        )}
-        <form
-          className="pn-nota-form"
-          onSubmit={(e) => {
-            e.preventDefault();
-            if (!nota.trim()) return;
-            onNota(s.folio, nota.trim());
-            setNota('');
-          }}
-        >
-          <textarea
-            className="pn-input"
-            rows={2}
-            maxLength={1000}
-            placeholder="Ej.: Llamé, visita acordada para el jueves."
-            aria-label="Nueva nota"
-            value={nota}
-            onChange={(e) => setNota(e.target.value)}
-          />
-          <button className="btn btn--sm" disabled={!nota.trim()}>
-            <PaperPlaneTilt size={16} /> Agregar nota
-          </button>
-        </form>
-      </section>
-
-      <section>
-        <h3>Historial</h3>
-        <ol className="pn-hist">
-          {[...s.historial].reverse().map((h, i) => (
-            <li key={i}>
-              <b>{estados[h.estado] ?? h.estado}</b> <span>{fechaLarga(h.fecha)}</span>
-            </li>
-          ))}
-        </ol>
-      </section>
-
-      <footer className="pn-peligro">
-        {confirmar ? (
-          <>
-            <span>¿Eliminar definitivamente esta solicitud?</span>
-            <button type="button" className="btn btn--sm pn-btn-peligro" onClick={() => onEliminar(s.folio)}>
-              <Trash size={16} /> Sí, eliminar
-            </button>
-            <button type="button" className="btn btn--ghost btn--sm" onClick={() => setConfirmar(false)}>
-              Cancelar
-            </button>
-          </>
-        ) : (
-          <button type="button" className="btn btn--ghost btn--sm" onClick={() => setConfirmar(true)}>
-            <Trash size={16} /> Eliminar solicitud
-          </button>
-        )}
-      </footer>
+      </details>
     </article>
   );
 }
 
-/* ───────── Panel ───────── */
-
-function Panel({ onSalir, theme, alternar }) {
-  const [lista, setLista] = useState(null);
+export default function Admin() {
+  const [dentro, setDentro] = useState(null);
+  const [clave, setClave] = useState('');
+  const [lista, setLista] = useState([]);
   const [estados, setEstados] = useState({});
-  const [filtro, setFiltro] = useState('todas');
-  const [busqueda, setBusqueda] = useState('');
-  const [folio, setFolio] = useState(null);
-  const [aviso, setAviso] = useState('');
-  const [cargando, setCargando] = useState(false);
+  const [vista, setVista] = useState('solicitudes');
+  const [error, setError] = useState('');
+  const [avisos, setAvisos] = useState(false);
+  const [porBorrar, setPorBorrar] = useState(null);
+  const vistos = useRef(null);
 
   const cargar = useCallback(async () => {
-    setCargando(true);
-    const r = await api('solicitudes');
-    setCargando(false);
-    if (r.status === 401) return onSalir();
-    if (!r.ok) return setAviso('No se pudo actualizar la lista.');
-    setAviso('');
-    setLista(r.data.solicitudes);
-    setEstados(r.data.estados);
-  }, [onSalir]);
-
-  useEffect(() => {
-    cargar();
-    const id = setInterval(cargar, 45000);
-    return () => clearInterval(id);
-  }, [cargar]);
-
-  const nuevas = lista?.filter((s) => s.estado === 'nueva').length ?? 0;
-  useEffect(() => {
-    document.title = `${nuevas ? `(${nuevas}) ` : ''}Panel · Torre Fuerte`;
-  }, [nuevas]);
-
-  const conteo = useMemo(() => {
-    const c = { todas: lista?.length ?? 0 };
-    ORDEN_ESTADOS.forEach((id) => (c[id] = lista?.filter((s) => s.estado === id).length ?? 0));
-    return c;
-  }, [lista]);
-
-  const visibles = useMemo(() => {
-    const q = busqueda.trim().toLowerCase();
-    return (lista ?? []).filter((s) => {
-      if (filtro !== 'todas' && s.estado !== filtro) return false;
-      if (!q) return true;
-      return [s.folio, s.nombre, s.empresa, s.telefono, s.correo, s.distrito, s.descripcion]
-        .join(' ')
-        .toLowerCase()
-        .includes(q);
-    });
-  }, [lista, filtro, busqueda]);
-
-  const actual = lista?.find((s) => s.folio === folio) ?? null;
-
-  const aplicar = (s) => setLista((l) => l.map((x) => (x.folio === s.folio ? s : x)));
-  const cambiar = async (f, estado) => {
-    const r = await api(`solicitudes/${f}`, { method: 'PATCH', body: JSON.stringify({ estado }) });
-    r.ok ? aplicar(r.data.solicitud) : setAviso(r.data.error || 'No se pudo guardar.');
-  };
-  const agregarNota = async (f, nota) => {
-    const r = await api(`solicitudes/${f}`, { method: 'PATCH', body: JSON.stringify({ nota }) });
-    r.ok ? aplicar(r.data.solicitud) : setAviso(r.data.error || 'No se pudo guardar.');
-  };
-  const eliminar = async (f) => {
-    const r = await api(`solicitudes/${f}`, { method: 'DELETE' });
-    if (!r.ok) return setAviso(r.data.error || 'No se pudo eliminar.');
-    setLista((l) => l.filter((x) => x.folio !== f));
-    setFolio(null);
-  };
-  const salir = async () => {
-    await api('logout', { method: 'POST' });
-    onSalir();
-  };
-
-  return (
-    <div className={`pn${actual ? ' pn--detalle' : ''}`}>
-      <header className="pn-top">
-        <div className="pn-marca">
-          <Logo width="36" height="36" />
-          <div>
-            <strong>Panel de administración</strong>
-            <span>Torre Fuerte · Solicitudes de cotización</span>
-          </div>
-        </div>
-        <div className="pn-top-acciones">
-          <button
-            type="button"
-            className="icon-btn"
-            onClick={cargar}
-            aria-label="Actualizar lista"
-            title="Actualizar"
-            data-cargando={cargando}
-          >
-            <ArrowsClockwise size={19} />
-          </button>
-          <a className="icon-btn" href="/api/admin/solicitudes.csv" aria-label="Descargar CSV" title="Descargar CSV (Excel)">
-            <DownloadSimple size={19} />
-          </a>
-          <ThemeSwitch theme={theme} onToggle={alternar} />
-          <button type="button" className="btn btn--sm" onClick={salir}>
-            <SignOut size={17} /> Salir
-          </button>
-        </div>
-      </header>
-
-      {aviso && (
-        <p className="pn-aviso" role="alert">
-          {aviso}
-        </p>
-      )}
-
-      <div className="pn-filtros" role="group" aria-label="Filtrar por estado">
-        {[['todas', 'Todas'], ...ORDEN_ESTADOS.map((id) => [id, estados[id] ?? id])].map(([id, nombre]) => (
-          <button key={id} type="button" className="chip" aria-pressed={filtro === id} onClick={() => setFiltro(id)}>
-            {nombre}
-            <span className="count">{conteo[id]}</span>
-          </button>
-        ))}
-      </div>
-
-      <div className="pn-cuerpo">
-        <section className="pn-lista pn-card" aria-label="Solicitudes">
-          <label className="pn-buscar">
-            <MagnifyingGlass size={18} aria-hidden="true" />
-            <input
-              type="search"
-              placeholder="Buscar por nombre, folio, teléfono, distrito…"
-              value={busqueda}
-              onChange={(e) => setBusqueda(e.target.value)}
-              aria-label="Buscar solicitudes"
-            />
-          </label>
-
-          {lista === null ? (
-            <p className="pn-vacio">Cargando…</p>
-          ) : visibles.length === 0 ? (
-            <div className="pn-vacio">
-              <Tray size={44} weight="duotone" />
-              <p>{lista.length === 0 ? 'Aún no llegan solicitudes.' : 'Nada coincide con tu búsqueda.'}</p>
-            </div>
-          ) : (
-            <ul>
-              {visibles.map((s) => (
-                <li key={s.folio}>
-                  <button
-                    type="button"
-                    className="pn-fila"
-                    aria-current={s.folio === folio}
-                    data-nueva={s.estado === 'nueva'}
-                    onClick={() => setFolio(s.folio)}
-                  >
-                    <span className="pn-fila-top">
-                      <b>{s.nombre}</b>
-                      <time dateTime={s.creada}>{fechaCorta(s.creada)}</time>
-                    </span>
-                    <span className="pn-fila-serv">
-                      {(s.servicios ?? []).slice(0, 2).map(nombreServicio).join(' · ')}
-                      {(s.servicios?.length ?? 0) > 2 && ` +${s.servicios.length - 2}`}
-                    </span>
-                    <span className="pn-fila-pie">
-                      <span>
-                        {s.folio} · {s.distrito}
-                      </span>
-                      <Insignia estado={s.estado} estados={estados} />
-                    </span>
-                  </button>
-                </li>
-              ))}
-            </ul>
-          )}
-        </section>
-
-        {actual ? (
-          <Detalle
-            s={actual}
-            estados={estados}
-            onCambiar={cambiar}
-            onNota={agregarNota}
-            onEliminar={eliminar}
-            onVolver={() => setFolio(null)}
-          />
-        ) : (
-          <div className="pn-card pn-elige">
-            <Tray size={48} weight="duotone" />
-            <p>Elige una solicitud para ver el detalle, cambiar su estado o responder al cliente.</p>
-          </div>
-        )}
-      </div>
-    </div>
-  );
-}
-
-/* ───────── Raíz ───────── */
-
-export default function Admin() {
-  const { theme, alternar } = useTheme();
-  const [sesion, setSesion] = useState('verificando'); // verificando | si | no
-
-  useEffect(() => {
-    document.title = 'Panel · Torre Fuerte';
-    const meta = document.createElement('meta');
-    meta.name = 'robots';
-    meta.content = 'noindex, nofollow';
-    document.head.appendChild(meta);
-    api('me').then((r) => setSesion(r.ok ? 'si' : 'no'));
-    return () => meta.remove();
+    try {
+      const d = await api('solicitudes');
+      if (vistos.current && d.solicitudes.some((s) => !vistos.current.has(s.folio))) sonar();
+      vistos.current = new Set(d.solicitudes.map((s) => s.folio));
+      setLista(d.solicitudes);
+      setEstados(d.estados);
+      setDentro(true);
+      setError('');
+    } catch (e) {
+      if (e.status === 401) setDentro(false);
+      else setError(e.message);
+    }
   }, []);
 
-  const salir = useCallback(() => setSesion('no'), []);
+  useEffect(() => {
+    document.title = 'Panel | Torre Fuerte';
+    const m = document.head.appendChild(Object.assign(document.createElement('link'), { rel: 'manifest', href: '/panel.webmanifest' }));
+    cargar();
+    navigator.serviceWorker?.addEventListener('message', cargar);
+    document.addEventListener('pointerdown', activarAudio);
+    return () => {
+      m.remove();
+      navigator.serviceWorker?.removeEventListener('message', cargar);
+      document.removeEventListener('pointerdown', activarAudio);
+    };
+  }, [cargar]);
 
-  if (sesion === 'verificando') return <p className="pn-cargando">Cargando…</p>;
-  if (sesion === 'no') return <Ingreso onEntrar={() => setSesion('si')} theme={theme} alternar={alternar} />;
-  return <Panel onSalir={salir} theme={theme} alternar={alternar} />;
+  useEffect(() => {
+    if (!dentro) return undefined;
+    const t = setInterval(cargar, 30000);
+    return () => clearInterval(t);
+  }, [dentro, cargar]);
+
+  const intentar = async (fn) => {
+    try {
+      await fn();
+      setError('');
+    } catch (e) {
+      setError(e.message);
+    }
+  };
+  const guardar = (folio, body) => intentar(async () => { await api(`solicitudes/${folio}`, { method: 'PATCH', body }); await cargar(); });
+
+  if (!dentro) {
+    return (
+      <main className="panel">
+        <form onSubmit={(e) => { e.preventDefault(); intentar(async () => { await api('login', { method: 'POST', body: { clave } }); setClave(''); await cargar(); }); }}>
+          <h1>Panel Torre Fuerte</h1>
+          <label>Clave
+            <input className="input" type="password" autoComplete="current-password" value={clave} onChange={(e) => setClave(e.target.value)} />
+          </label>
+          <button className="btn btn--primary">Ingresar</button>
+          {error && <p role="alert">{error}</p>}
+        </form>
+      </main>
+    );
+  }
+
+  const de = (v) => lista.filter((s) => v.estados.includes(s.estado));
+  const actual = VISTAS.find((v) => v.id === vista);
+  return (
+    <main className="panel">
+      <div className="fila">
+        <h1>Panel Torre Fuerte</h1>
+        <button className="btn btn--primary btn--sm" onClick={() => intentar(async () => { activarAudio(); await suscribir(); sonar(); setAvisos(true); })}>
+          {avisos ? 'Avisos activados' : 'Activar avisos con sonido'}
+        </button>
+        <a className="btn btn--sm" href="/api/admin/solicitudes.csv">Exportar</a>
+        <button className="btn btn--sm" onClick={() => intentar(async () => { await api('logout', { method: 'POST' }); setDentro(false); })}>Salir</button>
+      </div>
+      <nav className="fila">
+        {VISTAS.map((v) => (
+          <button key={v.id} className={`btn btn--sm${v.id === vista ? ' btn--primary' : ''}`} aria-pressed={v.id === vista} onClick={() => setVista(v.id)}>
+            {v.nombre} ({de(v).length})
+          </button>
+        ))}
+      </nav>
+      {error && <p role="alert">{error}</p>}
+      {vista !== 'solicitudes' && <p>Total: <strong>{soles(de(actual).reduce((t, s) => t + (s.monto || 0), 0))}</strong></p>}
+      {porBorrar && (
+        <div className="fila" role="alertdialog">
+          <span>¿Eliminar {porBorrar} definitivamente?</span>
+          <button className="btn btn--sm" onClick={() => intentar(async () => { await api(`solicitudes/${porBorrar}`, { method: 'DELETE' }); setPorBorrar(null); await cargar(); })}>Sí, eliminar</button>
+          <button className="btn btn--sm" onClick={() => setPorBorrar(null)}>Cancelar</button>
+        </div>
+      )}
+      {de(actual).length === 0 && <p>No hay registros en esta sección.</p>}
+      {de(actual).map((s) => <Tarjeta key={s.folio} s={s} estados={estados} guardar={guardar} borrar={setPorBorrar} />)}
+    </main>
+  );
 }

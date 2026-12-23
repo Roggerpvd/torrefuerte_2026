@@ -452,3 +452,11 @@ textarea.pn-input {
     justify-content: flex-end;
   }
 }
+
+.panel { max-width: 760px; margin: auto; padding: 20px 16px; display: grid; gap: 14px; }
+.panel form, .panel label { display: grid; gap: 6px; }
+.panel .fila { display: flex; flex-wrap: wrap; gap: 8px; align-items: end; }
+.panel h1 { font-size: 1.4rem; margin: 0 auto 0 0; }
+.panel .tarjeta { border: 1px solid #8886; border-radius: 14px; padding: 16px; display: grid; gap: 10px; overflow-wrap: anywhere; }
+.panel .tarjeta header { display: grid; }
+.panel .tarjeta p { margin: 0; }

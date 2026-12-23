@@ -75,6 +75,7 @@ export default function Contact() {
             <p>
               {EMPRESA.razonSocial} · RUC {EMPRESA.ruc}
             </p>
+            <p><a href="/privacidad.html">Política de privacidad</a></p>
             <p>© {new Date().getFullYear()} Todos los derechos reservados.</p>
           </div>
         </div>

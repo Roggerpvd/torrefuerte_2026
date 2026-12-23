@@ -28,7 +28,7 @@ export function validarSolicitud(b) {
   const tel = d.telefono.replace(/[\s()-]/g, '').replace(/^\+?51/, '');
   if (d.nombre.length < 3) return { ok: false, error: 'Falta el nombre.' };
   if (!/^9\d{8}$/.test(tel)) return { ok: false, error: 'Celular inválido.' };
-  if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(d.correo)) return { ok: false, error: 'Correo inválido.' };
+  if (d.correo && !/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(d.correo)) return { ok: false, error: 'Correo inválido.' };
   if (!d.servicios.length) return { ok: false, error: 'Elige al menos un servicio.' };
   if (!d.tipoProyecto || !d.distrito) return { ok: false, error: 'Faltan datos del proyecto.' };
   if (d.descripcion.length < 15) return { ok: false, error: 'La descripción es muy corta.' };

@@ -1,5 +1,5 @@
 import { randomBytes, randomInt } from 'node:crypto';
-import { REDIS_TOKEN, REDIS_URL, usaRedis } from './config.js';
+import { REDIS_TCP, REDIS_TOKEN, REDIS_URL, usaRedis } from './config.js';
 import { crearBackendArchivo } from './store.file.js';
 import { crearBackendRedis } from './store.redis.js';
 
@@ -9,16 +9,22 @@ import { crearBackendRedis } from './store.redis.js';
  */
 export const ESTADOS = {
   nueva: 'Nueva',
-  revision: 'En revisión',
+  contactada: 'Contactada',
   cotizada: 'Cotizada',
-  cerrada: 'Cerrada',
+  concretada: 'Concretada',
+  finalizada: 'Finalizada',
   descartada: 'Descartada',
 };
+// Estados de la versión anterior
+const ANTERIORES = { revision: 'contactada', cerrada: 'finalizada' };
 
 let backend;
 export async function iniciarAlmacen(forzado) {
   if (forzado) return (backend = forzado);
-  if (usaRedis) {
+  if (REDIS_TCP && !(REDIS_URL && REDIS_TOKEN)) {
+    const { default: Redis } = await import('ioredis');
+    backend = crearBackendRedis(new Redis(REDIS_TCP, { maxRetriesPerRequest: 2 }));
+  } else if (usaRedis) {
     const { Redis } = await import('@upstash/redis');
     backend = crearBackendRedis(new Redis({ url: REDIS_URL, token: REDIS_TOKEN }));
   } else {
@@ -39,7 +45,9 @@ function nuevoFolio(fecha = new Date()) {
 }
 
 export async function listar() {
-  return (await backend.todas()).sort((a, b) => b.creada.localeCompare(a.creada));
+  return (await backend.todas())
+    .map((s) => ({ ...s, estado: ANTERIORES[s.estado] ?? s.estado }))
+    .sort((a, b) => b.creada.localeCompare(a.creada));
 }
 
 export async function crear(datos, folioSugerido) {
@@ -62,13 +70,14 @@ export async function crear(datos, folioSugerido) {
   throw new Error('No se pudo asignar un folio.');
 }
 
-export function actualizar(folio, { estado, nota }) {
+export function actualizar(folio, { estado, nota, monto }) {
   return backend.modificar(folio, (s) => {
     const ahora = new Date().toISOString();
     if (estado && estado !== s.estado) {
       s.estado = estado;
       s.historial.push({ estado, fecha: ahora });
     }
+    if (monto !== undefined) s.monto = monto;
     if (nota) s.notas.push({ id: randomBytes(5).toString('hex'), texto: nota, fecha: ahora });
     s.actualizada = ahora;
   });
@@ -76,3 +85,6 @@ export function actualizar(folio, { estado, nota }) {
 
 export const eliminar = (folio) => backend.borrar(folio);
 export const contar = (clave, ventanaMs) => backend.contar(clave, ventanaMs);
+export const suscripciones = () => backend.suscripciones();
+export const guardarSuscripcion = (s) => backend.suscribir(s);
+export const quitarSuscripcion = (endpoint) => backend.desuscribir(endpoint);

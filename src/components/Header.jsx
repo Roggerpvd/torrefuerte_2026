@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { ClipboardText, List, Moon, Sun, X } from '@phosphor-icons/react';
+import { List, Moon, Sun, X } from '@phosphor-icons/react';
 import Logo from './Logo.jsx';
 
 const ENLACES = [
@@ -25,7 +25,7 @@ export function ThemeSwitch({ theme, onToggle }) {
   );
 }
 
-export default function Header({ theme, onToggleTheme, onOpenRequests, requestCount }) {
+export default function Header({ theme, onToggleTheme }) {
   const [abierto, setAbierto] = useState(false);
   const cerrar = () => setAbierto(false);
 
@@ -50,20 +50,6 @@ export default function Header({ theme, onToggleTheme, onOpenRequests, requestCo
           </nav>
 
           <div className="header-actions">
-            <button
-              type="button"
-              className="icon-btn"
-              onClick={onOpenRequests}
-              aria-label={`Mis solicitudes (${requestCount})`}
-              title="Mis solicitudes"
-            >
-              <ClipboardText size={19} aria-hidden="true" />
-              {requestCount > 0 && (
-                <span className="badge" aria-hidden="true">
-                  {requestCount}
-                </span>
-              )}
-            </button>
             <ThemeSwitch theme={theme} onToggle={onToggleTheme} />
             <a className="btn btn--primary btn--sm btn--cta" href="#cotizar">
               Cotizar

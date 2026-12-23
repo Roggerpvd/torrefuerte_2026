@@ -1,6 +1,7 @@
 import express from 'express';
 import { COOKIE, crearAuth, leerCookie, resolverClave, resolverSecreto } from './auth.js';
-import { ESTADOS, actualizar, contar, crear, eliminar, iniciarAlmacen, listar } from './store.js';
+import { ESTADOS, actualizar, contar, crear, eliminar, guardarSuscripcion, iniciarAlmacen, listar } from './store.js';
+import { clavePush, correo, push } from './avisos.js';
 import { validarSolicitud } from './validar.js';
 
 /**
@@ -63,6 +64,8 @@ export async function crearApp({ almacen } = {}) {
     const v = validarSolicitud(req.body);
     if (!v.ok) return res.status(400).json({ error: v.error });
     const s = await crear(v.datos, v.folio);
+    // Un fallo en los avisos no debe perder la solicitud ya guardada
+    await Promise.allSettled([push(s), correo(s)]);
     res.status(201).json({ folio: s.folio });
   });
 
@@ -98,10 +101,12 @@ export async function crearApp({ almacen } = {}) {
   });
 
   app.patch('/api/admin/solicitudes/:folio', soloAdmin, async (req, res) => {
-    const { estado, nota } = req.body ?? {};
+    const { estado, nota, monto } = req.body ?? {};
+    if (monto !== undefined && monto !== null && !(Number.isFinite(monto) && monto >= 0 && monto <= 1e9))
+      return res.status(400).json({ error: 'Monto inválido.' });
     if (estado !== undefined && !(estado in ESTADOS)) return res.status(400).json({ error: 'Estado inválido.' });
     const texto = typeof nota === 'string' ? nota.trim().slice(0, 1000) : '';
-    const s = await actualizar(req.params.folio, { estado, nota: texto });
+    const s = await actualizar(req.params.folio, { estado, nota: texto, monto });
     if (!s) return res.status(404).json({ error: 'No existe.' });
     res.json({ solicitud: s });
   });
@@ -115,9 +120,20 @@ export async function crearApp({ almacen } = {}) {
     if (/^[=+\-@\t\r]/.test(t)) t = `'${t}`; // evita fórmulas al abrir en Excel
     return `"${t.replace(/"/g, '""')}"`;
   };
+  app.get('/api/admin/push', soloAdmin, (_req, res) => res.json({ clave: clavePush }));
+  app.post('/api/admin/push', soloAdmin, async (req, res) => {
+    const { endpoint, keys } = req.body ?? {};
+    // Solo servicios push conocidos: el servidor no debe llamar a direcciones arbitrarias
+    const host = URL.parse(endpoint ?? '')?.hostname ?? '';
+    if (!/(^|\.)(googleapis\.com|push\.apple\.com|push\.services\.mozilla\.com|notify\.windows\.com)$/.test(host) || !keys?.auth || !keys?.p256dh)
+      return res.status(400).json({ error: 'Suscripción inválida.' });
+    await guardarSuscripcion({ endpoint, keys: { auth: keys.auth, p256dh: keys.p256dh } });
+    res.json({ ok: true });
+  });
+
   app.get('/api/admin/solicitudes.csv', soloAdmin, async (_req, res) => {
     const cols = [
-      'folio', 'creada', 'estado', 'nombre', 'documento', 'empresa', 'telefono', 'correo',
+      'folio', 'creada', 'estado', 'monto', 'nombre', 'documento', 'empresa', 'telefono', 'correo',
       'contactoPreferido', 'horario', 'servicios', 'tipoProyecto', 'estadoInmueble', 'departamento',
       'provincia', 'distrito', 'direccion', 'areaTerreno', 'areaConstruida', 'pisos', 'presupuesto',
       'plazo', 'inicio', 'visitaTecnica', 'enlace', 'descripcion',

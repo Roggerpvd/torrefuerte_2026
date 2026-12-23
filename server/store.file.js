@@ -27,6 +27,24 @@ export function crearBackendArchivo(dir = DIR) {
     await fs.rename(tmp, archivo);
   }
 
+  const push = path.join(dir, 'push.json');
+  const leerPush = async () => {
+    try {
+      return JSON.parse(await fs.readFile(push, 'utf8'));
+    } catch (e) {
+      if (e.code === 'ENOENT') return {};
+      throw e;
+    }
+  };
+  const cambiarPush = (endpoint, s) =>
+    enCola(async () => {
+      const m = await leerPush();
+      if (s) m[endpoint] = s;
+      else delete m[endpoint];
+      await fs.mkdir(dir, { recursive: true });
+      await fs.writeFile(push, JSON.stringify(m), 'utf8');
+    });
+
   const golpes = new Map();
   setInterval(() => {
     const ahora = Date.now();
@@ -59,6 +77,9 @@ export function crearBackendArchivo(dir = DIR) {
         await escribir(resto);
         return true;
       }),
+    suscripciones: async () => Object.values(await leerPush()),
+    suscribir: (s) => cambiarPush(s.endpoint, s),
+    desuscribir: (endpoint) => cambiarPush(endpoint, null),
     // Contador de intentos por ventana de tiempo (en memoria)
     async contar(clave, ventanaMs) {
       const ahora = Date.now();

@@ -49,7 +49,7 @@ function Tarjeta({ proyecto, onAbrir, onCotizar }) {
   );
 }
 
-const POR_PAGINA = 9;
+const POR_PAGINA = 6;
 
 export default function Projects({ onCotizar }) {
   const [categoria, setCategoria] = useState('todos');

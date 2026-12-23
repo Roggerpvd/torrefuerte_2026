@@ -5,7 +5,7 @@
 
 :root {
   /* Cambia este valor para hacer las superficies más o menos transparentes */
-  --glass-transparency: 55%;
+  --glass-transparency: 15%;
   --r: 16px;
 }
 
@@ -481,3 +481,8 @@ body::before {
   scale: calc(1.14 - 0.14 * var(--b));
   transition: none;
 }
+
+/* Móvil: listas plegables y proceso compacto */
+.svc-more > summary { cursor: pointer; padding: 12px 0; font-weight: 600; min-height: 44px; }
+@media (min-width: 700px) { .svc-more > summary { display: none; } }
+@media (max-width: 699px) { .section { padding-block: 48px; } .svc-media { max-height: 180px; overflow: hidden; } }

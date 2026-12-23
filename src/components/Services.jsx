@@ -47,6 +47,8 @@ export default function Services({ onPick }) {
                 </figure>
                 <h3>{area.titulo}</h3>
                 <p>{area.resumen}</p>
+                <details className="svc-more" open={window.matchMedia('(min-width: 700px)').matches}>
+                <summary>Ver {area.items.length} servicios</summary>
                 <ul className="svc-list">
                   {area.items.map((item) => (
                     <li key={item.id}>
@@ -65,6 +67,7 @@ export default function Services({ onPick }) {
                     </li>
                   ))}
                 </ul>
+                </details>
               </article>
             );
           })}

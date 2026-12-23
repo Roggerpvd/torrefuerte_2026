@@ -4,3 +4,6 @@ dist
 .env.local
 data/solicitudes.json
 data/.secret
+
+.env*.local
+data/push.json

@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { ArrowLeft, ArrowRight, Check, CheckCircle, Copy, EnvelopeSimple, Info, PaperPlaneTilt, WarningCircle, WhatsappLogo } from '@phosphor-icons/react';
+import { ArrowLeft, ArrowRight, Check, CheckCircle, Copy, EnvelopeSimple, PaperPlaneTilt, WarningCircle, WhatsappLogo } from '@phosphor-icons/react';
 import { EMPRESA } from '../data/company.js';
 import { AREAS, nombreServicio } from '../data/services.js';
 import {
@@ -15,7 +15,8 @@ import {
 } from '../data/formOptions.js';
 import {
   normalizarTelefono,
-  registrarSolicitud,
+  crearSolicitud,
+  enviarAlServidor,
   resumenTexto,
   urlCorreo,
   urlWhatsapp,
@@ -69,16 +70,15 @@ function Campo({ id, label, opcional, error, hint, completo, children }) {
   );
 }
 
-export default function QuoteForm({ prefill, onGuardada }) {
+export default function QuoteForm({ prefill }) {
   const [datos, setDatos] = useState(VACIO);
   const [errores, setErrores] = useState({});
   const [paso, setPaso] = useState(0);
-  const [enviando, setEnviando] = useState(false);
   const [enviada, setEnviada] = useState(null);
   const [aviso, setAviso] = useState('');
   const [copiado, setCopiado] = useState(false);
   const cardRef = useRef(null);
-  const hoy = useMemo(() => new Date().toISOString().slice(0, 10), []);
+  const hoy = useMemo(() => new Date().toLocaleDateString('en-CA'), []);
 
   // Prellenado desde "Servicios" o "Proyectos"
   useEffect(() => {
@@ -147,18 +147,20 @@ export default function QuoteForm({ prefill, onGuardada }) {
     setErrores(e);
     if (Object.keys(e).length) return enfocarError();
 
-    setEnviando(true);
-    const solicitud = await registrarSolicitud({
+    const solicitud = crearSolicitud({
       ...datos,
       nombre: datos.nombre.trim(),
       telefono: normalizarTelefono(datos.telefono),
       correo: datos.correo.trim(),
       descripcion: datos.descripcion.trim(),
     });
-    setEnviando(false);
+    // Se abre dentro del clic para que el navegador no lo bloquee
+    window.open(urlWhatsapp(solicitud), '_blank', 'noopener');
     setEnviada(solicitud);
-    onGuardada?.();
     subirAlFormulario();
+    if (await enviarAlServidor(solicitud)) {
+      setEnviada((s) => s && s.folio === solicitud.folio ? { ...s, recibida: true } : s);
+    }
   };
 
   const nueva = () => {
@@ -188,38 +190,19 @@ export default function QuoteForm({ prefill, onGuardada }) {
           <span className="done-icon">
             <Check size={42} weight="bold" />
           </span>
-          <h3>¡Solicitud registrada!</h3>
-          <div className="folio">
-            <small>Tu folio</small>
-            <b>{enviada.folio}</b>
-          </div>
-          <p>
-            Gracias, {enviada.nombre.split(' ')[0]}. Con estos datos nuestro equipo técnico podrá
-            evaluar tu proyecto.
+          <h3>{enviada.recibida ? 'Recibimos tu solicitud' : 'Falta un paso'}</h3>
+          <p role="status">
+            {enviada.recibida
+              ? 'Ya llegó a nuestro correo. Si envías el mensaje en WhatsApp, te atendemos más rápido.'
+              : 'Presiona «Enviar» en WhatsApp para que tu solicitud nos llegue.'}
           </p>
-
-          {enviada.envio === 'servidor' ? (
-            <div className="notice">
-              <CheckCircle size={18} />
-              <span>Tu solicitud fue enviada a Torre Fuerte. Te contactaremos por tu canal preferido.</span>
-            </div>
-          ) : (
-            <div className="notice">
-              <Info size={18} />
-              <span>
-                <strong>Último paso:</strong> envía el resumen al equipo por WhatsApp o correo para
-                que lo reciba de inmediato. Tu solicitud también queda guardada en «Mis solicitudes»
-                de este dispositivo.
-              </span>
-            </div>
-          )}
-
+          <p>Folio: <b>{enviada.folio}</b></p>
           <div className="done-actions">
             <a className="btn btn--primary" href={urlWhatsapp(enviada)} target="_blank" rel="noopener noreferrer">
-              <WhatsappLogo size={18} /> Enviar por WhatsApp
+              <WhatsappLogo size={18} /> Abrir WhatsApp
             </a>
             <a className="btn" href={urlCorreo(enviada)}>
-              <EnvelopeSimple size={18} /> Enviar por correo
+              <EnvelopeSimple size={18} /> Usar correo
             </a>
             <button type="button" className="btn" onClick={copiar}>
               <Copy size={18} /> {copiado ? '¡Copiado!' : 'Copiar resumen'}
@@ -308,7 +291,7 @@ export default function QuoteForm({ prefill, onGuardada }) {
                 placeholder="9XX XXX XXX"
               />
             </Campo>
-            <Campo id="correo" label="Correo electrónico" error={errores.correo}>
+            <Campo id="correo" opcional label="Correo electrónico" error={errores.correo}>
               <input
                 className="input"
                 {...ip('correo')}
@@ -550,6 +533,7 @@ export default function QuoteForm({ prefill, onGuardada }) {
             <Campo id="descripcion" label="Describe lo que necesitas" error={errores.descripcion} completo>
               <textarea
                 className="textarea"
+                maxLength={1000}
                 {...ip('descripcion')}
                 placeholder="Ej. Quiero construir una vivienda de 2 pisos en un terreno de 120 m² con cochera y terraza…"
               />
@@ -571,6 +555,7 @@ export default function QuoteForm({ prefill, onGuardada }) {
                   solicitud y contactarme sobre ella.
                 </span>
               </label>
+              <a className="link" href="/privacidad.html" target="_blank" rel="noopener">Leer la política de privacidad</a>
               {errores.acepta && (
                 <span className="error" role="alert">
                   <WarningCircle size={14} /> {errores.acepta}
@@ -592,8 +577,8 @@ export default function QuoteForm({ prefill, onGuardada }) {
             Siguiente <ArrowRight size={18} />
           </button>
         ) : (
-          <button type="submit" className="btn btn--primary" disabled={enviando}>
-            {enviando ? 'Enviando…' : 'Enviar solicitud'} <PaperPlaneTilt size={18} />
+          <button type="submit" className="btn btn--primary">
+            Enviar por WhatsApp <WhatsappLogo size={18} />
           </button>
         )}
       </div>

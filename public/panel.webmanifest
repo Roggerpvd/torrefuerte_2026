@@ -1,0 +1,1 @@
+{"name": "Panel Torre Fuerte", "short_name": "Panel TF", "start_url": "/admin", "display": "standalone", "background_color": "#0a0f1c", "theme_color": "#163a7d", "icons": [{"src": "/logo-torre-fuerte.png", "sizes": "512x512", "type": "image/png"}]}

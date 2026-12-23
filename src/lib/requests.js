@@ -13,32 +13,6 @@ import { nombreServicio } from '../data/services.js';
 
 const KEY = 'tf-solicitudes';
 
-/* ───────── Almacenamiento local (por dispositivo) ───────── */
-
-export function cargarSolicitudes() {
-  try {
-    const raw = localStorage.getItem(KEY);
-    const lista = raw ? JSON.parse(raw) : [];
-    return Array.isArray(lista) ? lista : [];
-  } catch {
-    return [];
-  }
-}
-
-function guardarLista(lista) {
-  try {
-    localStorage.setItem(KEY, JSON.stringify(lista));
-  } catch {
-    /* modo privado o almacenamiento bloqueado: la web sigue funcionando */
-  }
-}
-
-export function eliminarSolicitud(folio) {
-  const lista = cargarSolicitudes().filter((s) => s.folio !== folio);
-  guardarLista(lista);
-  return lista;
-}
-
 /* ───────── Folio ───────── */
 
 export function generarFolio(fecha = new Date()) {
@@ -51,50 +25,25 @@ export function generarFolio(fecha = new Date()) {
 
 /* ───────── Envío ───────── */
 
-/**
- * Registra la solicitud. Se envía por POST (JSON) a /api/solicitudes, que atiende el servidor
- * incluido en este proyecto (y que alimenta el panel /admin). Con VITE_FORM_ENDPOINT puedes
- * apuntar a otro servicio. Si no hay servidor o falla, la solicitud queda guardada en este
- * dispositivo y el cliente la remite por WhatsApp o correo desde la pantalla de confirmación.
- */
-export async function registrarSolicitud(datos) {
-  const solicitud = {
-    folio: generarFolio(),
-    creada: new Date().toISOString(),
-    estado: 'Registrada',
-    envio: 'local',
-    ...datos,
-  };
+/** Crea la solicitud de forma síncrona, para poder abrir WhatsApp en el mismo clic. */
+export const crearSolicitud = (datos) => ({ folio: generarFolio(), ...datos });
 
-  const endpoint = import.meta.env.VITE_FORM_ENDPOINT || '/api/solicitudes';
-  const control = new AbortController();
-  const corte = setTimeout(() => control.abort(), 10000);
+/** Copia por correo (o panel). Devuelve true solo si el servidor la confirma. */
+export async function enviarAlServidor(solicitud) {
+  const propio = import.meta.env.VITE_FORM_ENDPOINT;
   try {
-    const res = await fetch(endpoint, {
+    const res = await fetch(propio || '/api/solicitudes', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
       body: JSON.stringify(solicitud),
-      signal: control.signal,
+      keepalive: true,
+      signal: AbortSignal.timeout?.(10000),
     });
-    // Solo cuenta como enviada si el servidor confirma con un folio (un hosting estático
-    // puede devolver 200 con la página de inicio, y eso no es una confirmación).
-    const resp = res.ok ? await res.json().catch(() => null) : null;
-    if (typeof resp?.folio === 'string' || (endpoint !== '/api/solicitudes' && res.ok)) {
-      solicitud.envio = 'servidor';
-      solicitud.estado = 'Enviada';
-      // El servidor puede asignar otro folio si el propuesto ya existía
-      if (typeof resp?.folio === 'string') solicitud.folio = resp.folio;
-    } else {
-      solicitud.envio = 'error';
-    }
+    if (!res.ok) return false;
+    return propio ? true : typeof (await res.json()).folio === 'string';
   } catch {
-    solicitud.envio = 'error';
-  } finally {
-    clearTimeout(corte);
+    return false;
   }
-
-  guardarLista([solicitud, ...cargarSolicitudes()].slice(0, 30));
-  return solicitud;
 }
 
 /* ───────── Texto para WhatsApp / correo ───────── */
@@ -162,7 +111,7 @@ export function validarPaso(paso, d) {
     if (d.nombre.trim().length < 3) e.nombre = 'Escribe tu nombre completo.';
     if (!/^9\d{8}$/.test(limpiarTel(d.telefono)))
       e.telefono = 'Ingresa un celular de 9 dígitos (ej. 997 443 458).';
-    if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(d.correo.trim()))
+    if (d.correo.trim() && !/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(d.correo.trim()))
       e.correo = 'Ingresa un correo válido.';
     const doc = d.documento.replace(/\s/g, '');
     if (doc && !/^(\d{8}|\d{11})$/.test(doc)) e.documento = 'DNI de 8 dígitos o RUC de 11.';

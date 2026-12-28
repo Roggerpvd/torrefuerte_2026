@@ -45,7 +45,6 @@ export const PLAZOS = [
 export const CONTACTO_PREFERIDO = [
   { id: 'whatsapp', nombre: 'WhatsApp' },
   { id: 'llamada', nombre: 'Llamada' },
-  { id: 'correo', nombre: 'Correo' },
 ];
 
 export const HORARIOS = [

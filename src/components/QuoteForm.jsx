@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { ArrowLeft, ArrowRight, Check, CheckCircle, Copy, EnvelopeSimple, PaperPlaneTilt, WarningCircle, WhatsappLogo } from '@phosphor-icons/react';
+import { ArrowLeft, ArrowRight, Check, CheckCircle, Copy, PaperPlaneTilt, WarningCircle, WhatsappLogo } from '@phosphor-icons/react';
 import { EMPRESA } from '../data/company.js';
 import { AREAS, nombreServicio } from '../data/services.js';
 import {
@@ -18,7 +18,6 @@ import {
   crearSolicitud,
   enviarAlServidor,
   resumenTexto,
-  urlCorreo,
   urlWhatsapp,
   validarPaso,
 } from '../lib/requests.js';
@@ -193,16 +192,13 @@ export default function QuoteForm({ prefill }) {
           <h3>{enviada.recibida ? 'Recibimos tu solicitud' : 'Falta un paso'}</h3>
           <p role="status">
             {enviada.recibida
-              ? 'Ya llegó a nuestro correo. Si envías el mensaje en WhatsApp, te atendemos más rápido.'
+              ? 'Ya la tenemos registrada. Si envías el mensaje en WhatsApp, te atendemos más rápido.'
               : 'Presiona «Enviar» en WhatsApp para que tu solicitud nos llegue.'}
           </p>
           <p>Folio: <b>{enviada.folio}</b></p>
           <div className="done-actions">
             <a className="btn btn--primary" href={urlWhatsapp(enviada)} target="_blank" rel="noopener noreferrer">
               <WhatsappLogo size={18} /> Abrir WhatsApp
-            </a>
-            <a className="btn" href={urlCorreo(enviada)}>
-              <EnvelopeSimple size={18} /> Usar correo
             </a>
             <button type="button" className="btn" onClick={copiar}>
               <Copy size={18} /> {copiado ? '¡Copiado!' : 'Copiar resumen'}

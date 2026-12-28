@@ -1,7 +1,7 @@
 import { useEffect, useRef } from 'react';
-import { CheckCircle, Clock, EnvelopeSimple, Trash, Tray, WhatsappLogo, X } from '@phosphor-icons/react';
+import { CheckCircle, Clock, Trash, Tray, WhatsappLogo, X } from '@phosphor-icons/react';
 import { nombreServicio } from '../data/services.js';
-import { urlCorreo, urlWhatsapp } from '../lib/requests.js';
+import { urlWhatsapp } from '../lib/requests.js';
 
 const fecha = (iso) =>
   new Date(iso).toLocaleDateString('es-PE', { day: '2-digit', month: 'short', year: 'numeric' });
@@ -65,9 +65,6 @@ export default function MyRequests({ solicitudes, onEliminar, onCerrar, onNueva 
                 <div className="req-actions">
                   <a className="btn btn--sm" href={urlWhatsapp(s)} target="_blank" rel="noopener noreferrer">
                     <WhatsappLogo size={15} /> WhatsApp
-                  </a>
-                  <a className="btn btn--sm" href={urlCorreo(s)}>
-                    <EnvelopeSimple size={15} /> Correo
                   </a>
                   <button
                     type="button"

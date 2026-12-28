@@ -96,10 +96,6 @@ export function resumenTexto(s) {
 export const urlWhatsapp = (s) =>
   `https://wa.me/${EMPRESA.whatsapp}?text=${encodeURIComponent(resumenTexto(s))}`;
 
-export const urlCorreo = (s) =>
-  `mailto:${EMPRESA.correo}?subject=${encodeURIComponent(
-    `Solicitud de cotización ${s.folio} – ${s.nombre}`,
-  )}&body=${encodeURIComponent(resumenTexto(s))}`;
 
 /* ───────── Validación ───────── */
 

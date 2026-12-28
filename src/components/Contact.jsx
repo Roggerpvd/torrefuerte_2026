@@ -1,9 +1,8 @@
-import { EnvelopeSimple, MapPin, Phone, WhatsappLogo } from '@phosphor-icons/react';
+import { MapPin, Phone, WhatsappLogo } from '@phosphor-icons/react';
 import { EMPRESA } from '../data/company.js';
 import Logo from './Logo.jsx';
 
 export default function Contact() {
-  const [usuario, dominio] = EMPRESA.correo.split('@');
   return (
     <>
       <section id="contacto" className="section section--alt" aria-labelledby="contacto-titulo">
@@ -30,15 +29,6 @@ export default function Contact() {
               </h3>
               <a href={`https://wa.me/${EMPRESA.whatsapp}`} target="_blank" rel="noopener noreferrer">
                 Escríbenos ahora
-              </a>
-            </div>
-            <div className="contact-item">
-              <h3>
-                <EnvelopeSimple size={19} weight="duotone" aria-hidden="true" /> Correo
-              </h3>
-              <a href={`mailto:${EMPRESA.correo}`}>
-                {usuario}
-                <wbr />@{dominio}
               </a>
             </div>
             <div className="contact-item">
